@@ -74,5 +74,17 @@ export default {
       handler: "company.sitemapAddresses",
       config: { auth: false },
     },
+    {
+      method: "GET",
+      path: "/sitemap-new.xml",
+      handler: "company.sitemapNew",
+      config: { auth: false },
+    },
+    {
+      method: "GET",
+      path: "/sitemap-changed.xml",
+      handler: "company.sitemapChanged",
+      config: { auth: false },
+    },
   ],
 };

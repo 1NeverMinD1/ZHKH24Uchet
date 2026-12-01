@@ -50,7 +50,6 @@ const MEMBER_FIELDS: any = [
   "director_name",
 ];
 
-const SITEMAP_FIELDS: any = ["slug", "updatedAt"];
 const SITEMAP_LOCALES = ["ru", "kk"];
 const DEFAULT_LOCALE = "ru";
 
@@ -207,6 +206,37 @@ export default factories.createCoreController(
         addressCache = { at: Date.now(), ids: list.map((row: any) => row.id) };
       }
       return addressCache.ids;
+    };
+
+    const lastSnapshot = async () =>
+      String(
+        (
+          await raw(
+            "SELECT max(taken_on)::text AS d FROM snapshots WHERE NOT is_test",
+          )
+        )[0]?.d || "",
+      );
+
+    const latestSlugs = async (kind: "new" | "changed") => {
+      const d = await lastSnapshot();
+      if (!d) return { d, slugs: [] as string[] };
+      const rows = (
+        await strapi.db.connection.raw(
+          `SELECT c.slug
+             FROM company_periods cp
+             JOIN companies c ON c.bin = cp.bin
+            WHERE cp.from_on = ?::date
+              AND c.slug IS NOT NULL
+              AND ${kind === "new" ? "NOT EXISTS" : "EXISTS"} (
+                SELECT 1 FROM company_periods p2
+                 WHERE p2.bin = cp.bin AND p2.from_on < cp.from_on)
+            GROUP BY c.id, c.slug
+            ORDER BY c.id`,
+          [d],
+        )
+      ).rows;
+      const slugs: string[] = rows.map((row: any) => String(row.slug));
+      return { d, slugs };
     };
 
     const countCapped = async (parsed: any, q: string, dated: boolean) => {
@@ -888,13 +918,17 @@ export default factories.createCoreController(
 
       async sitemapIndex(ctx: any) {
         const xml = await cached("index", async () => {
-          const total = await strapi
-            .documents("api::company.company")
-            .count({});
+          const [{ total }] = await raw(
+            "SELECT count(*)::int AS total FROM companies WHERE slug IS NOT NULL",
+          );
           const chunks = Math.ceil(total / SITEMAP_CHUNK);
           const base = siteUrl();
           const prefix = sitemapPrefix();
-          const files = [`${base}/${prefix}-static.xml`];
+          const files = [
+            `${base}/${prefix}-static.xml`,
+            `${base}/${prefix}-new.xml`,
+            `${base}/${prefix}-changed.xml`,
+          ];
 
           for (let i = 1; i <= chunks; i += 1) {
             files.push(`${base}/${prefix}-companies-${i}.xml`);
@@ -965,28 +999,25 @@ export default factories.createCoreController(
         }
 
         const xml = await cached(`companies-${page}`, async () => {
-          const items = await strapi
-            .documents("api::company.company")
-            .findMany({
-              fields: SITEMAP_FIELDS,
-              sort: "id:asc",
-              start: (page - 1) * SITEMAP_CHUNK,
-              limit: SITEMAP_CHUNK,
-            });
+          const items = (
+            await strapi.db.connection.raw(
+              `SELECT c.slug,
+                      (SELECT max(cp.from_on)::text FROM company_periods cp WHERE cp.bin = c.bin) AS lastmod
+                 FROM companies c
+                WHERE c.slug IS NOT NULL
+                ORDER BY c.id
+                LIMIT ? OFFSET ?`,
+              [SITEMAP_CHUNK, (page - 1) * SITEMAP_CHUNK],
+            )
+          ).rows;
 
           if (items.length === 0) return "";
 
           const base = siteUrl();
           return urlset(
-            items
-              .filter((item: any) => item.slug)
-              .flatMap((item: any) =>
-                pageEntries(
-                  base,
-                  `/company/${item.slug}`,
-                  String(item.updatedAt || "").slice(0, 10),
-                ),
-              ),
+            items.flatMap((item: any) =>
+              pageEntries(base, `/company/${item.slug}`, item.lastmod || ""),
+            ),
           );
         });
 
@@ -994,6 +1025,28 @@ export default factories.createCoreController(
           return ctx.notFound("Карта сайта не найдена");
         }
 
+        sendXml(ctx, xml);
+      },
+
+      async sitemapNew(ctx: any) {
+        const xml = await cached("new", async () => {
+          const { d, slugs } = await latestSlugs("new");
+          const base = siteUrl();
+          return urlset(
+            slugs.flatMap((slug) => pageEntries(base, `/company/${slug}`, d)),
+          );
+        });
+        sendXml(ctx, xml);
+      },
+
+      async sitemapChanged(ctx: any) {
+        const xml = await cached("changed", async () => {
+          const { d, slugs } = await latestSlugs("changed");
+          const base = siteUrl();
+          return urlset(
+            slugs.flatMap((slug) => pageEntries(base, `/company/${slug}`, d)),
+          );
+        });
         sendXml(ctx, xml);
       },
     };
