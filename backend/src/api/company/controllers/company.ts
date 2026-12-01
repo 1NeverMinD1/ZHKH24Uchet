@@ -980,7 +980,7 @@ export default factories.createCoreController(
         sendXml(
           ctx,
           urlset(
-            ["/", "/companies", "/catalog", "/stats"].flatMap((path) =>
+            ["", "/companies", "/catalog", "/stats"].flatMap((path) =>
               pageEntries(base, path),
             ),
           ),
