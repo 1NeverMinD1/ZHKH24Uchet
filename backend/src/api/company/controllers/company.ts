@@ -222,16 +222,36 @@ export default factories.createCoreController(
       if (!d) return { d, slugs: [] as string[] };
       const rows = (
         await strapi.db.connection.raw(
-          `SELECT c.slug
-             FROM company_periods cp
-             JOIN companies c ON c.bin = cp.bin
-            WHERE cp.from_on = ?::date
-              AND c.slug IS NOT NULL
-              AND ${kind === "new" ? "NOT EXISTS" : "EXISTS"} (
-                SELECT 1 FROM company_periods p2
-                 WHERE p2.bin = cp.bin AND p2.from_on < cp.from_on)
-            GROUP BY c.id, c.slug
-            ORDER BY c.id`,
+          kind === "new"
+            ? `SELECT c.slug
+                 FROM company_periods cp
+                 JOIN companies c ON c.bin = cp.bin
+                WHERE cp.from_on = ?::date
+                  AND c.slug IS NOT NULL
+                  AND NOT EXISTS (
+                    SELECT 1 FROM company_periods p2
+                     WHERE p2.bin = cp.bin AND p2.from_on < cp.from_on)
+                GROUP BY c.id, c.slug
+                ORDER BY c.id`
+            : `SELECT c.slug
+                 FROM company_periods cp
+                 JOIN companies c ON c.bin = cp.bin
+                 JOIN LATERAL (
+                   SELECT p2.name_id, p2.director_id, p2.address_id, p2.oked_code
+                     FROM company_periods p2
+                    WHERE p2.bin = cp.bin AND p2.from_on < cp.from_on
+                    ORDER BY p2.from_on DESC
+                    LIMIT 1
+                 ) p ON true
+                WHERE cp.from_on = ?::date
+                  AND c.slug IS NOT NULL
+                  AND (cp.name_id IS DISTINCT FROM p.name_id
+                    OR cp.director_id IS DISTINCT FROM p.director_id
+                    OR cp.address_id IS DISTINCT FROM p.address_id
+                    OR cp.oked_code IS DISTINCT FROM p.oked_code)
+                GROUP BY c.id, c.slug
+                ORDER BY c.id
+                LIMIT 24000`,
           [d],
         )
       ).rows;
