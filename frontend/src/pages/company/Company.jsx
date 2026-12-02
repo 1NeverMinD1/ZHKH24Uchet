@@ -348,6 +348,8 @@ export default function Company() {
           alt={title}
           width="1200"
           height="630"
+          fetchPriority="high"
+          decoding="async"
         />
 
         {!locked && <CompanyDashboard code={code} />}

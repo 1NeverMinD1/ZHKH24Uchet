@@ -9,9 +9,11 @@ export default function LocaleLayout({ locale }) {
     <LocaleProvider locale={locale}>
       <main className="main">
         <Header />
-        <Suspense fallback={<div className="route-fallback" />}>
-          <Outlet />
-        </Suspense>
+        <div className="main__content">
+          <Suspense fallback={<div className="route-fallback" />}>
+            <Outlet />
+          </Suspense>
+        </div>
         <Footer />
       </main>
     </LocaleProvider>
