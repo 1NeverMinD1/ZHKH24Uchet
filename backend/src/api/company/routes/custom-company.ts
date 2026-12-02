@@ -76,6 +76,12 @@ export default {
     },
     {
       method: "GET",
+      path: "/seo-page",
+      handler: "company.seoGeneric",
+      config: { auth: false },
+    },
+    {
+      method: "GET",
       path: "/sitemap-new.xml",
       handler: "company.sitemapNew",
       config: { auth: false },

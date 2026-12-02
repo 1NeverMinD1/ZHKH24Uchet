@@ -3,6 +3,10 @@ import path from "node:path";
 import { factories } from "@strapi/strapi";
 import { renderCompanyCard, summarizeChanges } from "../../../utils/og-image";
 import {
+  pageBody,
+  pageHead,
+  pageTexts,
+  websiteLd,
   companyBody,
   companyHead,
   injectHead,
@@ -1048,6 +1052,171 @@ export default factories.createCoreController(
         }
 
         sendXml(ctx, xml);
+      },
+
+      async seoGeneric(ctx: any) {
+        const original = String(ctx.get("x-original-uri") || "/");
+        const pathname = original.split("?")[0] || "/";
+        let decoded = pathname;
+        try {
+          decoded = decodeURIComponent(pathname);
+        } catch {
+          decoded = pathname;
+        }
+
+        const match = decoded.match(/^\/(ru|kk)(\/.*)?$/);
+        if (!match) {
+          ctx.redirect(pathname === "/" ? "/ru" : `/ru${pathname}`);
+          ctx.status = 301;
+          return;
+        }
+
+        let html: string;
+        try {
+          html = readIndex();
+        } catch {
+          return ctx.internalServerError("Не найден собранный index.html");
+        }
+
+        const locale = match[1];
+        const rest = (match[2] || "").replace(/\/+$/, "");
+        const parts = rest.split("/").filter(Boolean);
+        const texts = pageTexts(locale);
+        const base = siteUrl();
+
+        const send = (
+          status: number,
+          title: string,
+          options: { description?: string; index?: boolean; ld?: any } = {},
+        ) => {
+          const index = Boolean(options.index) && status === 200;
+          ctx.type = "text/html; charset=utf-8";
+          ctx.status = status;
+          if (status === 200) ctx.set("Cache-Control", "public, max-age=600");
+          ctx.body = injectHead(
+            html,
+            pageHead({
+              locale,
+              siteUrl: base,
+              path: rest,
+              title,
+              description: options.description,
+              index,
+              ld: options.ld,
+            }),
+            locale,
+            index ? pageBody(title, options.description) : "",
+          );
+        };
+
+        const [section, first, second, third] = parts;
+        const pageOfPart = (value?: string) =>
+          value === undefined ? 1 : /^\d+$/.test(value) ? Number(value) : 0;
+
+        if (!section) {
+          return send(200, texts.home.title, {
+            description: texts.home.description,
+            index: true,
+            ld: { "@graph": [websiteLd(base, locale)] },
+          });
+        }
+
+        if (
+          ["companies", "catalog", "stats"].includes(section) &&
+          parts.length === 1
+        ) {
+          return send(200, texts[section].title, {
+            description: texts[section].description,
+            index: true,
+          });
+        }
+
+        if (
+          section === "catalog" &&
+          first === "letter" &&
+          second &&
+          parts.length <= 4
+        ) {
+          const letter = second.toUpperCase();
+          const page = pageOfPart(third);
+          if (LETTER_PATTERN.test(letter) && page >= 1) {
+            return send(
+              200,
+              texts.letter(letter === "0" ? "0–9" : letter, page),
+              {
+                description: texts.catalog.description,
+                index: true,
+              },
+            );
+          }
+        }
+
+        if (
+          section === "catalog" &&
+          first === "form" &&
+          second &&
+          parts.length <= 4
+        ) {
+          const page = pageOfPart(third);
+          if (LEGAL_FORMS.includes(second) && page >= 1) {
+            return send(200, texts.form(second, page), {
+              description: texts.catalog.description,
+              index: true,
+            });
+          }
+        }
+
+        if (
+          section === "address" &&
+          /^\d+$/.test(first || "") &&
+          parts.length === 2
+        ) {
+          const id = Number(first);
+          const found = (
+            await strapi.db.connection.raw(
+              "SELECT address FROM addresses WHERE id = ?",
+              [id],
+            )
+          ).rows[0];
+          if (found) {
+            const d = (await lastSnapshot()) || "1900-01-01";
+            const counted = (
+              await strapi.db.connection.raw(
+                `SELECT count(DISTINCT bin) FILTER (WHERE ?::date BETWEEN from_on AND to_on)::int AS now_count,
+                        count(DISTINCT bin)::int AS ever_count
+                   FROM company_periods
+                  WHERE address_id = ?`,
+                [d, id],
+              )
+            ).rows[0];
+            const text = String(found.address || "");
+            return send(200, texts.address.title(text), {
+              description: texts.address.description(
+                text,
+                counted.now_count,
+                counted.ever_count,
+              ),
+              index: counted.ever_count >= 3,
+            });
+          }
+        }
+
+        if (
+          ["login", "register", "profile", "search"].includes(section) &&
+          parts.length === 1
+        ) {
+          return send(200, texts.home.title);
+        }
+
+        if (
+          ["director", "unit"].includes(section) &&
+          /^\d+$/.test(first || "") &&
+          parts.length === 2
+        ) {
+          return send(200, texts.home.title);
+        }
+
+        return send(404, texts.notFound);
       },
 
       async sitemapNew(ctx: any) {

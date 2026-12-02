@@ -216,6 +216,153 @@ export const companyBody = ({
   return `<main><h1>${escapeHtml(name)}</h1><p>${escapeHtml(description)}</p></main>`;
 };
 
+const PAGE_TEXTS: Record<string, any> = {
+  ru: {
+    home: {
+      title: "Проверка компаний Казахстана по БИН и названию",
+      description:
+        "Сведения о компаниях Казахстана: БИН, руководитель, адрес, вид деятельности и история изменений по данным реестра юридических лиц.",
+    },
+    companies: {
+      title: "Каталог компаний Казахстана",
+      description:
+        "Каталог компаний Казахстана с фильтрами по региону, форме собственности, виду деятельности и размеру.",
+    },
+    catalog: {
+      title: "Каталог компаний Казахстана по алфавиту",
+      description:
+        "Все компании Казахстана по алфавиту и по форме собственности.",
+    },
+    stats: {
+      title: "Статистика реестра компаний Казахстана",
+      description:
+        "Сколько компаний в Казахстане регистрируется, закрывается и меняет руководителя и адрес каждый месяц.",
+    },
+    letter: (letter: string, page: number) =>
+      `Компании на букву «${letter}»${page > 1 ? `, страница ${page}` : ""}`,
+    form: (form: string, page: number) =>
+      `Компании: ${form}${page > 1 ? `, страница ${page}` : ""}`,
+    address: {
+      title: (address: string) => `Адрес: ${address}`,
+      description: (address: string, now: number, ever: number) =>
+        `По адресу ${address} сейчас зарегистрировано компаний: ${now}. За всё время: ${ever}.`,
+    },
+    notFound: "Страница не найдена",
+  },
+  kk: {
+    home: {
+      title: "Қазақстан компанияларын БСН және атауы бойынша тексеру",
+      description:
+        "Қазақстан компаниялары туралы мәліметтер: БСН, басшы, мекенжай, қызмет түрі және заңды тұлғалар тізілімі бойынша өзгерістер тарихы.",
+    },
+    companies: {
+      title: "Қазақстан компанияларының каталогы",
+      description:
+        "Қазақстан компанияларының өңір, меншік нысаны, қызмет түрі және көлемі бойынша сүзгілері бар каталогы.",
+    },
+    catalog: {
+      title: "Қазақстан компанияларының әліпби бойынша каталогы",
+      description:
+        "Қазақстанның барлық компаниялары әліпби және меншік нысаны бойынша.",
+    },
+    stats: {
+      title: "Қазақстан компаниялары тізілімінің статистикасы",
+      description:
+        "Қазақстанда ай сайын қанша компания тіркеледі, жабылады, басшысы мен мекенжайын ауыстырады.",
+    },
+    letter: (letter: string, page: number) =>
+      `«${letter}» әрпінен басталатын компаниялар${page > 1 ? `, ${page}-бет` : ""}`,
+    form: (form: string, page: number) =>
+      `Компаниялар: ${form}${page > 1 ? `, ${page}-бет` : ""}`,
+    address: {
+      title: (address: string) => `Мекенжай: ${address}`,
+      description: (address: string, now: number, ever: number) =>
+        `${address} мекенжайында қазір тіркелген компаниялар: ${now}. Барлық уақытта: ${ever}.`,
+    },
+    notFound: "Бет табылмады",
+  },
+};
+
+export const pageTexts = (locale: string) =>
+  PAGE_TEXTS[locale] || PAGE_TEXTS[DEFAULT_LOCALE];
+
+export const websiteLd = (siteUrl: string, locale: string) => ({
+  "@type": "WebSite",
+  name: SITE_NAME,
+  url: `${siteUrl}/${locale}`,
+  inLanguage: locale,
+  potentialAction: {
+    "@type": "SearchAction",
+    target: `${siteUrl}/${locale}/search?q={search_term_string}`,
+    "query-input": "required name=search_term_string",
+  },
+});
+
+export const pageHead = ({
+  locale,
+  siteUrl,
+  path,
+  title,
+  description,
+  index,
+  ld,
+}: {
+  locale: string;
+  siteUrl: string;
+  path: string;
+  title: string;
+  description?: string;
+  index: boolean;
+  ld?: any;
+}) => {
+  const urlOf = (code: string) => `${siteUrl}/${code}${path}`;
+  const url = urlOf(locale);
+  const fullTitle = `${title} — ${SITE_NAME}`;
+  const tags = [
+    `<title data-ssr>${escapeHtml(fullTitle)}</title>`,
+    `<meta data-ssr name="robots" content="${index ? "index, follow" : "noindex, follow"}" />`,
+  ];
+  if (description) {
+    tags.push(
+      `<meta data-ssr name="description" content="${escapeHtml(description)}" />`,
+    );
+  }
+  if (index) {
+    tags.push(
+      `<link data-ssr rel="canonical" href="${escapeHtml(url)}" />`,
+      ...LOCALES.map(
+        (code) =>
+          `<link data-ssr rel="alternate" hreflang="${code}" href="${escapeHtml(urlOf(code))}" />`,
+      ),
+      `<link data-ssr rel="alternate" hreflang="x-default" href="${escapeHtml(urlOf(DEFAULT_LOCALE))}" />`,
+      `<meta data-ssr property="og:type" content="website" />`,
+      `<meta data-ssr property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
+      `<meta data-ssr property="og:title" content="${escapeHtml(fullTitle)}" />`,
+      `<meta data-ssr property="og:url" content="${escapeHtml(url)}" />`,
+      `<meta data-ssr property="og:locale" content="${OG_LOCALES[locale] || OG_LOCALES.ru}" />`,
+    );
+    if (description) {
+      tags.push(
+        `<meta data-ssr property="og:description" content="${escapeHtml(description)}" />`,
+      );
+    }
+    if (ld) {
+      tags.push(
+        `<script data-ssr type="application/ld+json">${jsonLd({
+          "@context": "https://schema.org",
+          ...ld,
+        })}</script>`,
+      );
+    }
+  }
+  return tags.join("\n    ");
+};
+
+export const pageBody = (title: string, description = "") =>
+  `<main><h1>${escapeHtml(title)}</h1>${
+    description ? `<p>${escapeHtml(description)}</p>` : ""
+  }</main>`;
+
 export const notFoundHead = () =>
   `<meta data-ssr name="robots" content="noindex, follow" />`;
 
