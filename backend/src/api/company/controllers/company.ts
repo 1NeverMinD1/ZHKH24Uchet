@@ -1174,7 +1174,10 @@ export default factories.createCoreController(
           const id = Number(first);
           const found = (
             await strapi.db.connection.raw(
-              "SELECT address FROM addresses WHERE id = ?",
+              `SELECT a.address, t.path_ru AS place_ru, t.path_kk AS place_kk
+                 FROM addresses a
+                 LEFT JOIN territories t ON t.id = a.territory_id
+                WHERE a.id = ?`,
               [id],
             )
           ).rows[0];
@@ -1189,7 +1192,16 @@ export default factories.createCoreController(
                 [d, id],
               )
             ).rows[0];
-            const text = String(found.address || "");
+            const raw = String(found.address || "");
+            const place = String(
+              (locale === "kk"
+                ? found.place_kk || found.place_ru
+                : found.place_ru) || "",
+            );
+            const text =
+              /[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(raw) || !place
+                ? raw
+                : `${place}, ${raw}`;
             return send(200, texts.address.title(text), {
               description: texts.address.description(
                 text,
