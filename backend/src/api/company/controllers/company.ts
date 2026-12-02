@@ -3,6 +3,7 @@ import path from "node:path";
 import { factories } from "@strapi/strapi";
 import { renderCompanyCard, summarizeChanges } from "../../../utils/og-image";
 import {
+  companyBody,
   companyHead,
   injectHead,
   notFoundHead,
@@ -882,6 +883,7 @@ export default factories.createCoreController(
           html,
           companyHead({ company, locale, siteUrl: base, apiUrl }),
           locale,
+          companyBody({ company, locale }),
         );
       },
 
