@@ -38,6 +38,40 @@ const formatDate = (value: string) =>
 
 const isoDate = (value: any) => (value ? String(value).slice(0, 10) : "");
 
+const GENERIC_WORDS = new Set([
+  "г.",
+  "с.",
+  "п.",
+  "қ.",
+  "г.а.",
+  "район",
+  "область",
+  "кент",
+  "ауданы",
+  "облысы",
+  "қаласы",
+  "ауылы",
+  "ауыл",
+]);
+
+const titleCase = (value: any) => {
+  const text = String(value || "");
+  if (!text || text !== text.toUpperCase()) return text;
+  return text
+    .toLowerCase()
+    .replace(/(^|[\s,])(г|с|п|қ)\.(?=[^\s.])/g, "$1$2. ")
+    .split(" ")
+    .map((word) =>
+      GENERIC_WORDS.has(word.replace(/,$/, ""))
+        ? word
+        : word.replace(
+            /(^|-)([^-])/g,
+            (_, sep, char) => sep + char.toUpperCase(),
+          ),
+    )
+    .join(" ");
+};
+
 const TEXTS: Record<string, any> = {
   ru: {
     title: (name: string, bin: string) => `${name} — БИН ${bin}`,
@@ -48,6 +82,7 @@ const TEXTS: Record<string, any> = {
     activity: (value: string) => `Вид деятельности: ${value}.`,
     location: (value: string) => `Местонахождение: ${value}.`,
     director: (value: string) => `Руководитель: ${value}.`,
+    history: "История смен руководителя и адреса.",
     crumbHome: "Главная",
     crumbCompanies: "Компании",
   },
@@ -87,19 +122,21 @@ const companyTexts = (company: any, locale: string) => {
     company.oked_name_kk,
     locale,
   );
-  const locality = localized(company.locality_ru, company.locality_kk, locale);
+  const locality = titleCase(
+    localized(company.locality_ru, company.locality_kk, locale),
+  );
 
   const title = `${t.title(name, company.bin)} — ${SITE_NAME}`;
   const description = fitSentences([
-    t.lead(name, company.bin),
     company.registration_date &&
       t.registered(formatDate(company.registration_date)),
     company.status === "gone"
       ? t.gone(formatDate(company.last_seen))
       : t.active,
+    t.history,
     activity && t.activity(activity),
     locality && t.location(locality),
-    company.director_name && t.director(company.director_name),
+    company.director_name && t.director(titleCase(company.director_name)),
   ]);
 
   return { t, name, title, description, locality };
