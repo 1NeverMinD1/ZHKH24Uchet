@@ -253,6 +253,45 @@ export const companyBody = ({
   return `<main><h1>${escapeHtml(name)}</h1><p>${escapeHtml(description)}</p></main>`;
 };
 
+const FORM_NAMES: Record<string, Record<string, string>> = {
+  ru: {
+    too: "ТОО",
+    ao: "АО",
+    osi: "ОСИ",
+    ksk: "КСК",
+    coop: "Кооперативы",
+    partnership: "Прочие товарищества",
+    gov_institution: "Госучреждения",
+    gov_enterprise: "Госпредприятия",
+    association: "Общественные объединения и ассоциации",
+    lawyers: "Адвокатские образования",
+    religious: "Религиозные объединения",
+    fund: "Фонды",
+    institution: "Частные учреждения",
+    aifc: "Компании МФЦА",
+    branch: "Филиалы и представительства",
+    other: "Прочие",
+  },
+  kk: {
+    too: "ЖШС",
+    ao: "АҚ",
+    osi: "МИБ",
+    ksk: "ПИК",
+    coop: "Кооперативтер",
+    partnership: "Басқа серіктестіктер",
+    gov_institution: "Мемлекеттік мекемелер",
+    gov_enterprise: "Мемлекеттік кәсіпорындар",
+    association: "Қоғамдық бірлестіктер мен қауымдастықтар",
+    lawyers: "Адвокаттық кеңселер мен алқалар",
+    religious: "Діни бірлестіктер",
+    fund: "Қорлар",
+    institution: "Жеке мекемелер",
+    aifc: "АХҚО компаниялары",
+    branch: "Филиалдар мен өкілдіктер",
+    other: "Басқалар",
+  },
+};
+
 const PAGE_TEXTS: Record<string, any> = {
   ru: {
     home: {
@@ -278,7 +317,7 @@ const PAGE_TEXTS: Record<string, any> = {
     letter: (letter: string, page: number) =>
       `Компании на букву «${letter}»${page > 1 ? `, страница ${page}` : ""}`,
     form: (form: string, page: number) =>
-      `Компании: ${form}${page > 1 ? `, страница ${page}` : ""}`,
+      `Компании: ${FORM_NAMES.ru[form] || form}${page > 1 ? `, страница ${page}` : ""}`,
     address: {
       title: (address: string) => `Адрес: ${address}`,
       description: (address: string, now: number, ever: number) =>
@@ -310,7 +349,7 @@ const PAGE_TEXTS: Record<string, any> = {
     letter: (letter: string, page: number) =>
       `«${letter}» әрпінен басталатын компаниялар${page > 1 ? `, ${page}-бет` : ""}`,
     form: (form: string, page: number) =>
-      `Компаниялар: ${form}${page > 1 ? `, ${page}-бет` : ""}`,
+      `Компаниялар: ${FORM_NAMES.kk[form] || form}${page > 1 ? `, ${page}-бет` : ""}`,
     address: {
       title: (address: string) => `Мекенжай: ${address}`,
       description: (address: string, now: number, ever: number) =>
