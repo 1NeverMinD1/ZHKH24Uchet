@@ -1193,11 +1193,16 @@ export default factories.createCoreController(
               )
             ).rows[0];
             const raw = String(found.address || "");
-            const place = String(
-              (locale === "kk"
-                ? found.place_kk || found.place_ru
-                : found.place_ru) || "",
-            );
+            const place =
+              String(
+                (locale === "kk"
+                  ? found.place_kk || found.place_ru
+                  : found.place_ru) || "",
+              )
+                .split(",")
+                .map((part) => part.trim())
+                .filter(Boolean)
+                .pop() || "";
             const text =
               /[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(raw) || !place
                 ? raw
