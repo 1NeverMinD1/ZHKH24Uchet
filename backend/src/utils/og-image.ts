@@ -162,14 +162,20 @@ const photoLayers = (src: string) => [
   }),
 ];
 
+const placePart = (value: string) => {
+  const parts = String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return (
+    [...parts].reverse().find((part) => /^г\.\s*\S/i.test(part)) ||
+    parts.pop() ||
+    ""
+  );
+};
+
 const prettyPlace = (value: string) =>
-  (
-    String(value || "")
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .pop() || ""
-  )
+  placePart(value)
     .toLowerCase()
     .replace(
       /(^|[.\-]|,\s*)(\p{L})/gu,
