@@ -7,6 +7,9 @@ const WIDTH = 1200;
 const HEIGHT = 630;
 const SITE_NAME = "Bindex";
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
+const BG_DIR = process.env.OKED_BG_DIR || "/home/ubuntu/oked-bg";
+const PHOTO_WIDTH = 440;
+const PHOTO_SCALED = Math.round((1344 * HEIGHT) / 768);
 
 let fonts: any[] | null = null;
 
@@ -101,6 +104,87 @@ const h = (type: string, style: any, children?: any) => ({
   props: { style, children },
 });
 
+let bgCodes: Set<string> | null = null;
+
+const backgroundOf = (oked: string) => {
+  const code = String(oked || "").trim();
+  if (!/^\d{5}$/.test(code)) return null;
+  if (!bgCodes) {
+    try {
+      bgCodes = new Set(
+        fs
+          .readdirSync(BG_DIR)
+          .filter((file) => file.endsWith(".jpg"))
+          .map((file) => file.slice(0, -4)),
+      );
+    } catch {
+      bgCodes = new Set();
+    }
+  }
+  const list = [...bgCodes].sort();
+  const pick = bgCodes.has(code)
+    ? code
+    : list.find((item) => item.startsWith(code.slice(0, 4))) ||
+      list.find((item) => item.startsWith(code.slice(0, 3))) ||
+      list.find((item) => item.startsWith(code.slice(0, 2)));
+  if (!pick) return null;
+  try {
+    const data = fs.readFileSync(path.join(BG_DIR, `${pick}.jpg`));
+    return `data:image/jpeg;base64,${data.toString("base64")}`;
+  } catch {
+    return null;
+  }
+};
+
+const photoPanel = (src: string) =>
+  h(
+    "div",
+    {
+      display: "flex",
+      position: "relative",
+      width: PHOTO_WIDTH,
+      height: HEIGHT,
+      overflow: "hidden",
+    },
+    [
+      {
+        type: "img",
+        props: {
+          src,
+          width: PHOTO_SCALED,
+          height: HEIGHT,
+          style: {
+            position: "absolute",
+            top: 0,
+            left: PHOTO_WIDTH - PHOTO_SCALED + 40,
+          },
+        },
+      },
+      h("div", {
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: 60,
+        height: HEIGHT,
+        backgroundImage:
+          "linear-gradient(to right, #ffffff, rgba(255,255,255,0))",
+      }),
+    ],
+  );
+
+const prettyPlace = (value: string) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(
+      /(^|[.\-]|,\s*)(\p{L})/gu,
+      (_, before, letter) => before + letter.toUpperCase(),
+    )
+    .replace(
+      /(^|,\s*)(\p{L}{1,3})\.\s*/gu,
+      (_, before, short) => `${before}${short.toLowerCase()}. `,
+    );
+
 const badge = (text: string, color: string, background: string) =>
   h(
     "div",
@@ -147,7 +231,7 @@ const tile = (label: string, value: string, note: string, trend: string) =>
       display: "flex",
       flexDirection: "column",
       flex: 1,
-      padding: "18px 22px",
+      padding: "16px 16px",
       background: "#f4f7fb",
       borderRadius: 12,
     },
@@ -158,7 +242,7 @@ const tile = (label: string, value: string, note: string, trend: string) =>
         {
           display: "flex",
           marginTop: 6,
-          fontSize: 30,
+          fontSize: 28,
           fontWeight: 700,
           color: "#1c1c1c",
         },
@@ -170,7 +254,7 @@ const tile = (label: string, value: string, note: string, trend: string) =>
           display: "flex",
           alignItems: "center",
           marginTop: 6,
-          fontSize: 20,
+          fontSize: 18,
           color: TREND_COLORS[trend] || TREND_COLORS.same,
         },
         trend === "up" || trend === "down"
@@ -251,7 +335,7 @@ export const summarizeChanges = (periods: any[], latestOn: string) => {
 };
 
 const tilesOf = (changes: any, company: any) => {
-  const period = `в ${changes.year} году`;
+  const period = `в ${changes.year}`;
   const krpNote =
     changes.krpTrend === "up"
       ? `вырос ${period}`
@@ -301,23 +385,22 @@ export const renderCompanyCard = async (
   const ownershipKey = OWNERSHIP_GROUPS[String(company.kfs_code || "").trim()];
   const ownership = ownershipKey ? OWNERSHIP_STYLES[ownershipKey] : null;
   const accent = ownership ? ownership.accent : "#8a93a0";
+  const photo = backgroundOf(company.oked_code);
 
   let name = displayName(company.name_ru, company.legal_form);
-  const maxLength = changes ? 100 : 110;
+  const maxLength = photo ? (changes ? 90 : 100) : changes ? 100 : 110;
   if (name.length > maxLength) {
     name = `${name.slice(0, maxLength - 1).trimEnd()}…`;
   }
-  const nameSize = changes
-    ? name.length <= 40
-      ? 52
-      : name.length <= 70
-        ? 44
-        : 38
-    : name.length <= 40
-      ? 64
-      : name.length <= 70
-        ? 52
-        : 44;
+  const sizes = photo
+    ? changes
+      ? [44, 38, 32]
+      : [54, 46, 38]
+    : changes
+      ? [52, 44, 38]
+      : [64, 52, 44];
+  const nameSize =
+    name.length <= 40 ? sizes[0] : name.length <= 70 ? sizes[1] : sizes[2];
 
   const badges = [
     FORMS[company.legal_form]
@@ -340,20 +423,20 @@ export const renderCompanyCard = async (
     company.registration_date
       ? `Зарегистрирована в ${company.registration_date.slice(0, 4)} году`
       : "",
-    company.locality_ru || "",
+    prettyPlace(company.locality_ru),
   ]
     .filter(Boolean)
     .join(" · ");
 
-  const tree = h(
+  const content = h(
     "div",
     {
-      width: WIDTH,
+      width: photo ? WIDTH - PHOTO_WIDTH : WIDTH,
       height: HEIGHT,
       display: "flex",
       flexDirection: "column",
       justifyContent: "space-between",
-      padding: "56px 64px",
+      padding: photo ? "48px 44px" : "56px 64px",
       background: "#ffffff",
       borderLeft: `18px solid ${accent}`,
       fontFamily: "PT Sans",
@@ -396,7 +479,11 @@ export const renderCompanyCard = async (
           color: "#5b6472",
         },
         [
-          h("div", { display: "flex", maxWidth: 820 }, footer || " "),
+          h(
+            "div",
+            { display: "flex", maxWidth: photo ? 480 : 820 },
+            footer || " ",
+          ),
           h(
             "div",
             { display: "flex", fontWeight: 700, color: "#3a6ea5" },
@@ -406,6 +493,19 @@ export const renderCompanyCard = async (
       ),
     ],
   );
+
+  const tree = photo
+    ? h(
+        "div",
+        {
+          width: WIDTH,
+          height: HEIGHT,
+          display: "flex",
+          background: "#ffffff",
+        },
+        [content, photoPanel(photo)],
+      )
+    : content;
 
   const svg = await satori(tree as any, {
     width: WIDTH,

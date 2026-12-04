@@ -896,7 +896,7 @@ export default factories.createCoreController(
         if (!code) return ctx.notFound("Компания не найдена");
 
         const found = await strapi.db.connection.raw(
-          `SELECT bin, name_ru, legal_form, kfs_code, status,
+          `SELECT bin, name_ru, legal_form, kfs_code, status, oked_code,
                   last_seen::text AS last_seen,
                                     registration_date::text AS registration_date, locality_ru, krp_name_ru
              FROM companies
@@ -910,7 +910,7 @@ export default factories.createCoreController(
         const dir = path.join(process.cwd(), ".cache", "og");
         const file = path.join(
           dir,
-          `v3-${code}-${company.last_seen || "x"}-${company.status || "x"}.png`,
+          `v4-${code}-${company.oked_code || "x"}-${company.last_seen || "x"}-${company.status || "x"}.png`,
         );
 
         let png: Buffer;
