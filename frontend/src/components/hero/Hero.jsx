@@ -4,7 +4,7 @@ import { useLocale } from "../../i18n/context";
 import Summary from "../summary/Sumary";
 import "./_Hero.scss";
 
-const EXAMPLES = ["E-KNOT", "200940024764"];
+const EXAMPLES = ["ЖК КУЛАН ДОМ 32", "240640013081"];
 
 export default function Hero() {
   const navigate = useNavigate();
