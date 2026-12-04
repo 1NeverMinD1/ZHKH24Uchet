@@ -160,7 +160,7 @@ export const companyHead = ({
 
   const urlOf = (code: string) => `${siteUrl}/${code}/company/${company.slug}`;
   const url = urlOf(locale);
-  const image = `${apiUrl}/og/company/${company.slug_code}.png`;
+  const image = `${apiUrl}/og/company/${company.slug_code}.png?v=5`;
 
   const organization: any = {
     "@type": "Organization",

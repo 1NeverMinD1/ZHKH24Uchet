@@ -281,7 +281,7 @@ export default function Company() {
       company.director_name
     );
   const lockedText = t("company.locked");
-  const cardImage = `${String(client.defaults.baseURL || "").replace(/\/$/, "")}/og/company/${company.slug_code || code}.png`;
+  const cardImage = `${String(client.defaults.baseURL || "").replace(/\/$/, "")}/og/company/${company.slug_code || code}.png?v=5`;
 
   const description = fitSentences([
     t("company.seoLead", { name: title, bin: company.bin }),
