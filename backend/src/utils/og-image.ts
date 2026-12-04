@@ -158,7 +158,7 @@ const photoLayers = (src: string) => [
     width: WIDTH,
     height: HEIGHT,
     backgroundImage:
-      "linear-gradient(to right, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.75) 30%, rgba(255,255,255,0) 60%)",
+      "linear-gradient(to right, rgba(255,255,255,1) 0%, rgba(255,255,255,0.92) 56%, rgba(255,255,255,0) 72%)",
   }),
 ];
 
@@ -436,6 +436,7 @@ export const renderCompanyCard = async (
       borderLeft: `${photo ? 14 : 18}px solid ${accent}`,
       borderRadius: photo ? 20 : 0,
       boxShadow: photo ? "0 12px 40px rgba(20,40,70,0.18)" : "none",
+      position: "relative",
       fontFamily: "PT Sans",
       boxSizing: "border-box",
     },
