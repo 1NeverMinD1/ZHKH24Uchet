@@ -8,8 +8,9 @@ const HEIGHT = 630;
 const SITE_NAME = "Bindex";
 const FONT_DIR = path.join(process.cwd(), "assets", "fonts");
 const BG_DIR = process.env.OKED_BG_DIR || "/home/ubuntu/oked-bg";
-const PHOTO_WIDTH = 440;
-const PHOTO_SCALED = Math.round((1344 * HEIGHT) / 768);
+const CARD_WIDTH = 700;
+const CARD_MARGIN = 48;
+const PHOTO_HEIGHT = Math.round((768 * WIDTH) / 1344);
 
 let fonts: any[] | null = null;
 
@@ -136,45 +137,39 @@ const backgroundOf = (oked: string) => {
   }
 };
 
-const photoPanel = (src: string) =>
-  h(
-    "div",
-    {
-      display: "flex",
-      position: "relative",
-      width: PHOTO_WIDTH,
-      height: HEIGHT,
-      overflow: "hidden",
-    },
-    [
-      {
-        type: "img",
-        props: {
-          src,
-          width: PHOTO_SCALED,
-          height: HEIGHT,
-          style: {
-            position: "absolute",
-            top: 0,
-            left: PHOTO_WIDTH - PHOTO_SCALED + 40,
-          },
-        },
-      },
-      h("div", {
+const photoLayers = (src: string) => [
+  {
+    type: "img",
+    props: {
+      src,
+      width: WIDTH,
+      height: PHOTO_HEIGHT,
+      style: {
         position: "absolute",
-        top: 0,
+        top: Math.round((HEIGHT - PHOTO_HEIGHT) / 2),
         left: 0,
-        width: 60,
-        height: HEIGHT,
-        backgroundImage:
-          "linear-gradient(to right, #ffffff, rgba(255,255,255,0))",
-      }),
-    ],
-  );
+      },
+    },
+  },
+  h("div", {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: WIDTH,
+    height: HEIGHT,
+    backgroundImage:
+      "linear-gradient(to right, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.75) 30%, rgba(255,255,255,0) 60%)",
+  }),
+];
 
 const prettyPlace = (value: string) =>
-  String(value || "")
-    .trim()
+  (
+    String(value || "")
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .pop() || ""
+  )
     .toLowerCase()
     .replace(
       /(^|[.\-]|,\s*)(\p{L})/gu,
@@ -242,7 +237,7 @@ const tile = (label: string, value: string, note: string, trend: string) =>
         {
           display: "flex",
           marginTop: 6,
-          fontSize: 28,
+          fontSize: 26,
           fontWeight: 700,
           color: "#1c1c1c",
         },
@@ -254,7 +249,7 @@ const tile = (label: string, value: string, note: string, trend: string) =>
           display: "flex",
           alignItems: "center",
           marginTop: 6,
-          fontSize: 18,
+          fontSize: 16,
           color: TREND_COLORS[trend] || TREND_COLORS.same,
         },
         trend === "up" || trend === "down"
@@ -342,7 +337,7 @@ const tilesOf = (changes: any, company: any) => {
       : changes.krpTrend === "down"
         ? `снизился ${period}`
         : "без изменений";
-  return h("div", { display: "flex", width: "100%", gap: 16, marginTop: 28 }, [
+  return h("div", { display: "flex", width: "100%", gap: 12, marginTop: 24 }, [
     tile(
       "Размер",
       shortKrp(company.krp_name_ru) || "нет данных",
@@ -431,14 +426,16 @@ export const renderCompanyCard = async (
   const content = h(
     "div",
     {
-      width: photo ? WIDTH - PHOTO_WIDTH : WIDTH,
-      height: HEIGHT,
+      width: photo ? CARD_WIDTH : WIDTH,
+      height: photo ? HEIGHT - CARD_MARGIN * 2 : HEIGHT,
       display: "flex",
       flexDirection: "column",
       justifyContent: "space-between",
-      padding: photo ? "48px 44px" : "56px 64px",
+      padding: photo ? "36px 40px" : "56px 64px",
       background: "#ffffff",
-      borderLeft: `18px solid ${accent}`,
+      borderLeft: `${photo ? 14 : 18}px solid ${accent}`,
+      borderRadius: photo ? 20 : 0,
+      boxShadow: photo ? "0 12px 40px rgba(20,40,70,0.18)" : "none",
       fontFamily: "PT Sans",
       boxSizing: "border-box",
     },
@@ -475,13 +472,13 @@ export const renderCompanyCard = async (
           width: "100%",
           justifyContent: "space-between",
           alignItems: "flex-end",
-          fontSize: 26,
+          fontSize: photo ? 22 : 26,
           color: "#5b6472",
         },
         [
           h(
             "div",
-            { display: "flex", maxWidth: photo ? 480 : 820 },
+            { display: "flex", maxWidth: photo ? 500 : 820 },
             footer || " ",
           ),
           h(
@@ -501,9 +498,13 @@ export const renderCompanyCard = async (
           width: WIDTH,
           height: HEIGHT,
           display: "flex",
-          background: "#ffffff",
+          position: "relative",
+          alignItems: "center",
+          paddingLeft: CARD_MARGIN,
+          background: "#eef2f6",
+          boxSizing: "border-box",
         },
-        [content, photoPanel(photo)],
+        [...photoLayers(photo), content],
       )
     : content;
 
