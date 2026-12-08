@@ -268,6 +268,7 @@ export const registryMessages = {
     "registry.passport.meters": "м",
     "registry.passport.status.built": "Сдан",
     "registry.passport.status.building": "Строится",
+    "registry.passport.status.overdue": "—",
   },
   kk: {
     "registry.nav.companies": "Компаниялар",
@@ -542,5 +543,6 @@ export const registryMessages = {
     "registry.passport.meters": "м",
     "registry.passport.status.built": "Пайдалануға берілген",
     "registry.passport.status.building": "Салынуда",
+    "registry.passport.status.overdue": "—",
   },
 };
