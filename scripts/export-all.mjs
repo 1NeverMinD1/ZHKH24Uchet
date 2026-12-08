@@ -37,7 +37,10 @@ const { rows } = await client.query(
        FROM company_periods
       ORDER BY bin, to_on DESC
    )
-   SELECT lp.bin, split_part(n.name_key, '|', 1) AS form, n.name_ru, c.registration_date::text AS registration_date,
+   SELECT lp.bin,
+          CASE WHEN split_part(n.name_key, '|', 1) = 'coop' AND n.name_ru ILIKE '%КООПЕРАТИВ СОБСТВЕННИКОВ%'
+               THEN 'pksk' ELSE split_part(n.name_key, '|', 1) END AS form,
+          n.name_ru, c.registration_date::text AS registration_date,
           s.first_seen::text AS first_seen, s.last_seen::text AS last_seen,
           s.last_seen = l.taken_on AS active,
           EXISTS (
@@ -57,7 +60,8 @@ const { rows } = await client.query(
      LEFT JOIN directors dr ON dr.id = lp.director_id
      LEFT JOIN addresses a ON a.id = lp.address_id
      LEFT JOIN territories t ON t.id = a.territory_id
-    WHERE split_part(n.name_key, '|', 1) = ANY($1::text[])
+    WHERE CASE WHEN split_part(n.name_key, '|', 1) = 'coop' AND n.name_ru ILIKE '%КООПЕРАТИВ СОБСТВЕННИКОВ%'
+               THEN 'pksk' ELSE split_part(n.name_key, '|', 1) END = ANY($1::text[])
     ORDER BY form, s.first_seen, n.name_ru`,
   [
     form
@@ -67,7 +71,7 @@ const { rows } = await client.query(
   ],
 );
 
-const FORM_LABELS = { osi: "ОСИ", ksk: "КСК" };
+const FORM_LABELS = { osi: "ОСИ", ksk: "КСК", pksk: "ПКСК" };
 await client.end();
 
 const workbook = new ExcelJS.Workbook();
