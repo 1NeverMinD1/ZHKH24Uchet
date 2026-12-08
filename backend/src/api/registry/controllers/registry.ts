@@ -49,6 +49,26 @@ const searchPatterns = (q: string) =>
     )
     .map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`);
 
+const searchWords = (q: string) =>
+  q
+    .toLowerCase()
+    .replace(/[«»"'.,()]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !STOP_WORDS.has(w))
+    .slice(0, 6)
+    .map((w) =>
+      /^[a-zа-яёәғқңөұүһі]+$/i.test(w) && w.length >= 6
+        ? w.slice(0, Math.max(5, w.length - 3))
+        : w,
+    );
+
+const KEY_LIKE = (column: string) =>
+  `search_key(coalesce(${column}, '')) like '%' || trim(search_key(?)) || '%'`;
+
+const BUILD_STATUS = `case when cx.build_status = 'building'
+       and cx.completion_year < extract(year from current_date)
+       then 'overdue' else cx.build_status end`;
+
 const CITY_BY_KATO = `
   zhkh_city((select t.id from territories t where t.kato = c.kato order by t.level desc limit 1), 'ru') as city_ru,
   zhkh_city((select t.id from territories t where t.kato = c.kato order by t.level desc limit 1), 'kk') as city_kk`;
@@ -86,7 +106,7 @@ const CURRENT_HOUSES_OF_COMPANY = `
 const COMPLEX_PASSPORT = `
   case when coalesce(cx.developer, cx.build_status, cx.housing_class, cx.wall_type, cx.completion_text) is not null
          or cx.floors_max is not null then json_build_object(
-    'developer', cx.developer, 'build_status', cx.build_status,
+    'developer', cx.developer, 'build_status', ${BUILD_STATUS},
     'developer_slug', (select co.slug from companies co where co.bin = cx.developer_bin limit 1),
     'completion_year', cx.completion_year, 'completion_text', cx.completion_text,
     'housing_class', cx.housing_class, 'floors_min', cx.floors_min, 'floors_max', cx.floors_max,
@@ -376,9 +396,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
         from house_managements_house_lnk hm
         join house_managements mm on mm.id = hm.house_management_id and mm.ended_at is null
         where hm.house_id = h.id)`;
-      for (const pattern of q ? searchPatterns(q) : []) {
-        where.push("h.address ilike ?");
-        params.push(pattern);
+      for (const word of q ? searchWords(q) : []) {
+        where.push(KEY_LIKE("h.address"));
+        params.push(word);
       }
       if (city) {
         where.push("h.city = ?");
@@ -552,11 +572,11 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       const page = pageOf(ctx.query.page);
       const where: string[] = [];
       const params: any[] = [];
-      for (const pattern of q ? searchPatterns(q) : []) {
+      for (const word of q ? searchWords(q) : []) {
         where.push(
-          "(cx.name ilike ? or cx.city ilike ? or cx.developer ilike ?)",
+          `(${KEY_LIKE("cx.name")} or ${KEY_LIKE("cx.city")} or ${KEY_LIKE("cx.developer")})`,
         );
-        params.push(pattern, pattern, pattern);
+        params.push(word, word, word);
       }
       if (city) {
         where.push("cx.city = ?");
@@ -591,7 +611,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
             : "b.houses desc, b.name";
       const base = `
         select cx.name, cx.slug, cx.city, cx.apartments,
-               cx.developer, cx.build_status, cx.completion_year, cx.housing_class,
+               cx.developer, ${BUILD_STATUS} as build_status, cx.completion_year, cx.housing_class,
                count(xl.house_id)::int as houses
         from complexes cx
         left join houses_complex_lnk xl on xl.complex_id = cx.id
