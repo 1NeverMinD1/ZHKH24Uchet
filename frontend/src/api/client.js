@@ -17,7 +17,11 @@ const startsWithAny = (url, prefixes) =>
 client.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token && startsWithAny(config.url, AUTH_PREFIXES)) {
-    config.headers.Authorization = `Bearer ${token}`;
+    if (import.meta.env.MODE === "registry") {
+      config.headers["X-Auth-Token"] = token;
+    } else {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
@@ -26,7 +30,9 @@ client.interceptors.response.use(
   (response) => response,
   (error) => {
     const config = error.config;
-    const hadToken = Boolean(config?.headers?.Authorization);
+    const hadToken = Boolean(
+      config?.headers?.Authorization || config?.headers?.["X-Auth-Token"],
+    );
     const retryable = config?.url && startsWithAny(config.url, RETRY_PREFIXES);
 
     if (
