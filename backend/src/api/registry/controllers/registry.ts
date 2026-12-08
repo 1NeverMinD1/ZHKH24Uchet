@@ -84,7 +84,8 @@ const CURRENT_HOUSES_OF_COMPANY = `
   join houses hh on hh.id = hc.house_id`;
 
 const COMPLEX_PASSPORT = `
-  case when cx.krisha_id is not null then json_build_object(
+  case when coalesce(cx.developer, cx.build_status, cx.housing_class, cx.wall_type, cx.completion_text) is not null
+         or cx.floors_max is not null then json_build_object(
     'developer', cx.developer, 'build_status', cx.build_status,
     'developer_slug', (select co.slug from companies co where co.bin = cx.developer_bin limit 1),
     'completion_year', cx.completion_year, 'completion_text', cx.completion_text,
