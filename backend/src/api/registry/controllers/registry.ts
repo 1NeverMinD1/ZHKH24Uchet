@@ -73,8 +73,10 @@ const CITY_BY_KATO = `
   zhkh_city((select t.id from territories t where t.kato = c.kato order by t.level desc limit 1), 'ru') as city_ru,
   zhkh_city((select t.id from territories t where t.kato = c.kato order by t.level desc limit 1), 'kk') as city_kk`;
 
-const PLACE_COLUMNS = `zhkh_city(t.id, 'ru') as city_ru, zhkh_city(t.id, 'kk') as city_kk,
-  zhkh_place(t.id, 'ru', 'district') as district_ru, zhkh_place(t.id, 'kk', 'district') as district_kk`;
+const PLACE_COLUMNS = `coalesce(zhkh_city(t.id, 'ru'), h.city) as city_ru, coalesce(zhkh_city(t.id, 'kk'), h.city) as city_kk,
+  coalesce(zhkh_place(t.id, 'ru', 'district'), h.district) as district_ru, coalesce(zhkh_place(t.id, 'kk', 'district'), h.district) as district_kk`;
+
+const HOUSE_KEY = `coalesce(h.address_id::text, 'h' || h.id) as address_id`;
 
 const CURRENT_COUNTS = `
   select cl.company_id,
@@ -232,7 +234,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       if (!company) return fail(ctx, 404, "NOT_FOUND");
 
       const houses = await rows(
-        `select h.address_id, h.address, h.apartments, m.role, m.service_kind,
+        `select ${HOUSE_KEY}, h.address, h.apartments, m.role, m.service_kind,
                 to_char(m.started_at, 'YYYY-MM-DD') as started_at,
                 to_char(m.ended_at, 'YYYY-MM-DD') as ended_at,
                 ${PLACE_COLUMNS},
@@ -428,7 +430,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
         params,
       );
       const items = await rows(
-        `select h.address_id, h.address, h.apartments,
+        `select ${HOUSE_KEY}, h.address, h.apartments,
                 ${PLACE_COLUMNS},
                 cx.name as complex_name, cx.slug as complex_slug,
                 ${CURRENT_MANAGER}
@@ -463,8 +465,10 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
     },
 
     async house(ctx: any) {
-      const addressId = parseInt(String(ctx.params.id || ""), 10);
-      if (!addressId) return fail(ctx, 404, "NOT_FOUND");
+      const rawId = String(ctx.params.id || "");
+      const byHouseId = /^h\d+$/.test(rawId);
+      const lookupId = parseInt(byHouseId ? rawId.slice(1) : rawId, 10);
+      if (!lookupId) return fail(ctx, 404, "NOT_FOUND");
       const [house] = await rows(
         `select h.id, h.address_id, h.address, h.apartments, h.floors, h.year_built,
                 exists (select 1 from house_managements_house_lnk hx where hx.house_id = h.id) as has_managements,
@@ -486,9 +490,9 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
          left join territories t on t.id = a.territory_id
          left join houses_complex_lnk xl on xl.house_id = h.id
          left join complexes cx on cx.id = xl.complex_id
-         where h.address_id = ?
+         where ${byHouseId ? "h.id" : "h.address_id"} = ?
          limit 1`,
-        [addressId],
+        [lookupId],
       );
       if (!house) return fail(ctx, 404, "NOT_FOUND");
 
@@ -525,7 +529,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
 
       const neighbors = house.complex_slug
         ? await rows(
-            `select h.address_id, h.address, ${CURRENT_MANAGER}
+            `select ${HOUSE_KEY}, h.address, ${CURRENT_MANAGER}
              from houses_complex_lnk xl
              join houses h on h.id = xl.house_id
              where xl.complex_id = (select complex_id from houses_complex_lnk where house_id = ? limit 1)
@@ -679,7 +683,7 @@ export default ({ strapi }: { strapi: Core.Strapi }) => {
       if (!complex) return fail(ctx, 404, "NOT_FOUND");
 
       const houses = await rows(
-        `select h.address_id, h.address, h.apartments, h.latitude, h.longitude,
+        `select ${HOUSE_KEY}, h.address, h.apartments, h.latitude, h.longitude,
                 ${PLACE_COLUMNS},
                 ${CURRENT_MANAGER}
          from houses_complex_lnk xl
