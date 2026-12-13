@@ -61,6 +61,7 @@ const DEFAULT_LOCALE = "ru";
 const PAGE_SIZE = 20;
 const MAX_PAGE = 50;
 const SITEMAP_CHUNK = 10000;
+const CHANGED_CHUNK = 20000;
 const SITEMAP_TTL = 60 * 60 * 1000;
 const FILTERS_TTL = 60 * 60 * 1000;
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -242,7 +243,7 @@ export default factories.createCoreController(
                  FROM company_periods cp
                  JOIN companies c ON c.bin = cp.bin
                  JOIN LATERAL (
-                   SELECT p2.name_id, p2.director_id, p2.address_id, p2.oked_code
+                   SELECT p2.name_id, p2.director_id, p2.address_id, p2.oked_code, p2.krp_code
                      FROM company_periods p2
                     WHERE p2.bin = cp.bin AND p2.from_on < cp.from_on
                     ORDER BY p2.from_on DESC
@@ -253,15 +254,25 @@ export default factories.createCoreController(
                   AND (cp.name_id IS DISTINCT FROM p.name_id
                     OR cp.director_id IS DISTINCT FROM p.director_id
                     OR cp.address_id IS DISTINCT FROM p.address_id
-                    OR cp.oked_code IS DISTINCT FROM p.oked_code)
+                    OR cp.oked_code IS DISTINCT FROM p.oked_code
+                    OR cp.krp_code IS DISTINCT FROM p.krp_code)
                 GROUP BY c.id, c.slug
-                ORDER BY c.id
-                LIMIT 24000`,
+                ORDER BY c.id`,
           [d],
         )
       ).rows;
       const slugs: string[] = rows.map((row: any) => String(row.slug));
       return { d, slugs };
+    };
+
+    let changedCache: { at: number; d: string; slugs: string[] } | null = null;
+
+    const changedSlugs = async () => {
+      if (!changedCache || Date.now() - changedCache.at > SITEMAP_TTL) {
+        const { d, slugs } = await latestSlugs("changed");
+        changedCache = { at: Date.now(), d, slugs };
+      }
+      return changedCache;
     };
 
     const countCapped = async (parsed: any, q: string, dated: boolean) => {
@@ -950,11 +961,18 @@ export default factories.createCoreController(
           const chunks = Math.ceil(total / SITEMAP_CHUNK);
           const base = siteUrl();
           const prefix = sitemapPrefix();
+          const changed = await changedSlugs();
+          const changedChunks = Math.max(
+            Math.ceil(changed.slugs.length / CHANGED_CHUNK),
+            1,
+          );
           const files = [
             `${base}/${prefix}-static.xml`,
             `${base}/${prefix}-new.xml`,
-            `${base}/${prefix}-changed.xml`,
           ];
+          for (let i = 1; i <= changedChunks; i += 1) {
+            files.push(`${base}/${prefix}-changed-${i}.xml`);
+          }
 
           for (let i = 1; i <= chunks; i += 1) {
             files.push(`${base}/${prefix}-companies-${i}.xml`);
@@ -1248,13 +1266,23 @@ export default factories.createCoreController(
       },
 
       async sitemapChanged(ctx: any) {
-        const xml = await cached("changed", async () => {
-          const { d, slugs } = await latestSlugs("changed");
+        const page = parseInt(String(ctx.params.page || "1"), 10);
+        if (!Number.isInteger(page) || page < 1) {
+          return ctx.notFound("Карта сайта не найдена");
+        }
+        const xml = await cached(`changed-${page}`, async () => {
+          const { d, slugs } = await changedSlugs();
+          const part = slugs.slice(
+            (page - 1) * CHANGED_CHUNK,
+            page * CHANGED_CHUNK,
+          );
+          if (part.length === 0 && page > 1) return "";
           const base = siteUrl();
           return urlset(
-            slugs.flatMap((slug) => pageEntries(base, `/company/${slug}`, d)),
+            part.flatMap((slug) => pageEntries(base, `/company/${slug}`, d)),
           );
         });
+        if (!xml) return ctx.notFound("Карта сайта не найдена");
         sendXml(ctx, xml);
       },
     };

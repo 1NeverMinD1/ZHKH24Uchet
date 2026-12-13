@@ -92,5 +92,11 @@ export default {
       handler: "company.sitemapChanged",
       config: { auth: false },
     },
+    {
+      method: "GET",
+      path: "/sitemap-changed-:page.xml",
+      handler: "company.sitemapChanged",
+      config: { auth: false },
+    },
   ],
 };
